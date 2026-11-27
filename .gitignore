@@ -34,3 +34,32 @@ Icon
 # Swift Package Manager
 .build/
 .swiftpm/
+
+# --- github-backup ignore ---
+.DS_Store
+build/
+build-*/
+DerivedData/
+.build/
+node_modules/
+.venv/
+venv/
+__pycache__/
+Pods/
+xcuserdata/
+*.xcarchive
+*.ipa
+*.dSYM.zip
+*.mobileprovision
+*.p8
+*.p12
+*.cer
+*.pem
+*.key
+*.jks
+*.keystore
+.env
+.env.*
+!.env.example
+!.env.SAMPLE
+fastlane/report.xml

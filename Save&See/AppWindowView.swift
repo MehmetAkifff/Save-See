@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import PDFKit
 
 struct AppWindowView: View {
     @EnvironmentObject private var store: EntryStore
@@ -20,7 +21,26 @@ struct AppWindowView: View {
         NavigationSplitView {
             List(selection: $selection) {
                 ForEach(filtered) { entry in
-                    AppEntryRow(entry: entry).tag(entry.id)
+                    AppEntryRow(entry: entry)
+                        .tag(entry.id)
+                        .contextMenu {
+                            if let v = entry.kind.textValue {
+                                Button("Copy") {
+                                    NSPasteboard.general.clearContents()
+                                    NSPasteboard.general.setString(v, forType: .string)
+                                }
+                            } else if let url = store.fileURL(for: entry) {
+                                Button("Open") { NSWorkspace.shared.open(url) }
+                                Button("Show in Finder") {
+                                    NSWorkspace.shared.activateFileViewerSelecting([url])
+                                }
+                            }
+                            Divider()
+                            Button("Delete", role: .destructive) {
+                                if selection == entry.id { selection = nil }
+                                store.remove(entry)
+                            }
+                        }
                 }
                 .onDelete { indices in
                     let ids = Set(indices.map { filtered[$0].id })
@@ -112,7 +132,11 @@ struct EntryDetailView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Image(systemName: entry.systemImage).font(.title2).foregroundStyle(.secondary)
-                Text(entry.name).font(.title2).fontWeight(.semibold)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(entry.name).font(.title2).fontWeight(.semibold)
+                    Text(entry.createdAt, format: .dateTime.day().month(.wide).year().hour().minute())
+                        .font(.caption).foregroundStyle(.tertiary)
+                }
                 Spacer()
             }
             .padding()
@@ -182,6 +206,9 @@ struct EntryDetailView: View {
                 .resizable()
                 .scaledToFit()
                 .padding()
+        } else if ext == "pdf" {
+            PDFPreview(url: url)
+                .padding(.horizontal)
         } else {
             VStack(spacing: 12) {
                 Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
@@ -192,6 +219,25 @@ struct EntryDetailView: View {
                     .foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+}
+
+// MARK: - PDF Preview
+
+struct PDFPreview: NSViewRepresentable {
+    let url: URL
+
+    func makeNSView(context: Context) -> PDFView {
+        let view = PDFView()
+        view.autoScales = true
+        view.document = PDFDocument(url: url)
+        return view
+    }
+
+    func updateNSView(_ view: PDFView, context: Context) {
+        if view.document?.documentURL != url {
+            view.document = PDFDocument(url: url)
         }
     }
 }

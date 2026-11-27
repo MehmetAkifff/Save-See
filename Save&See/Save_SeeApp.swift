@@ -72,6 +72,11 @@ final class EntryStore: ObservableObject {
         save()
     }
 
+    func remove(_ entry: Entry) {
+        guard let i = entries.firstIndex(where: { $0.id == entry.id }) else { return }
+        remove(at: [i])
+    }
+
     func remove(at offsets: IndexSet) {
         for i in offsets {
             if case .file(_, let stored) = entries[i].kind {
@@ -109,6 +114,14 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let store = EntryStore()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        let bundleID = Bundle.main.bundleIdentifier!
+        let running = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
+        if running.count > 1 {
+            running.first(where: { $0 != NSRunningApplication.current })?.activate()
+            NSApp.terminate(nil)
+            return
+        }
+
         NSApp.setActivationPolicy(.accessory)
 
         let hc = NSHostingController(rootView: MenuBarView().environmentObject(store))

@@ -71,19 +71,20 @@ struct MenuBarView: View {
             .frame(maxWidth: .infinity)
             .padding(.vertical, 28)
         } else {
-            List {
-                ForEach(store.entries) { entry in
-                    MenuBarEntryRow(entry: entry, copiedID: $copiedID)
+            ScrollView {
+                LazyVStack(spacing: 2) {
+                    ForEach(store.entries) { entry in
+                        MenuBarEntryRow(entry: entry, copiedID: $copiedID)
+                    }
                 }
-                .onDelete { store.remove(at: $0) }
+                .padding(6)
             }
-            .listStyle(.plain)
             .frame(maxHeight: 340)
         }
     }
 
     private var footer: some View {
-        HStack {
+        HStack(spacing: 10) {
             if !store.entries.isEmpty {
                 Text("\(store.entries.count) item\(store.entries.count == 1 ? "" : "s")")
                     .font(.caption).foregroundStyle(.tertiary)
@@ -95,6 +96,15 @@ struct MenuBarView: View {
             .buttonStyle(.plain)
             .font(.caption)
             .foregroundStyle(.secondary)
+            Button {
+                NSApp.terminate(nil)
+            } label: {
+                Image(systemName: "power")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.plain)
+            .help("Quit Save & See")
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
@@ -105,6 +115,7 @@ struct MenuBarEntryRow: View {
     let entry: Entry
     @Binding var copiedID: UUID?
     @EnvironmentObject private var store: EntryStore
+    @State private var hovering = false
 
     private var copied: Bool { copiedID == entry.id }
 
@@ -121,9 +132,34 @@ struct MenuBarEntryRow: View {
             Spacer()
             actionIcon
         }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 6)
+        .background(hovering ? Color.primary.opacity(0.07) : Color.clear,
+                    in: RoundedRectangle(cornerRadius: 6))
         .contentShape(Rectangle())
+        .onHover { hovering = $0 }
         .onTapGesture { handleTap() }
+        .contextMenu { contextItems }
         .help(entry.kind.isText ? "Click to copy" : "Click to open")
+    }
+
+    @ViewBuilder
+    private var contextItems: some View {
+        switch entry.kind {
+        case .text(let v):
+            Button("Copy") { copyText(v) }
+        case .file:
+            Button("Open") {
+                if let url = store.fileURL(for: entry) { NSWorkspace.shared.open(url) }
+            }
+            Button("Show in Finder") {
+                if let url = store.fileURL(for: entry) {
+                    NSWorkspace.shared.activateFileViewerSelecting([url])
+                }
+            }
+        }
+        Divider()
+        Button("Delete", role: .destructive) { store.remove(entry) }
     }
 
     @ViewBuilder
@@ -153,17 +189,21 @@ struct MenuBarEntryRow: View {
     private func handleTap() {
         switch entry.kind {
         case .text(let v):
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(v, forType: .string)
-            copiedID = entry.id
-            Task {
-                try? await Task.sleep(for: .seconds(1.5))
-                if copiedID == entry.id { copiedID = nil }
-            }
+            copyText(v)
         case .file:
             if let url = store.fileURL(for: entry) {
                 NSWorkspace.shared.open(url)
             }
+        }
+    }
+
+    private func copyText(_ v: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(v, forType: .string)
+        copiedID = entry.id
+        Task {
+            try? await Task.sleep(for: .seconds(1.5))
+            if copiedID == entry.id { copiedID = nil }
         }
     }
 }
